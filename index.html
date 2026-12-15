@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b3a">
+<meta name="description" content="Joythi Nutrition Club">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<title>Joythi Nutrition Club</title>
+<style>
+:root{--g:#176b3a;--g2:#239653;--p:#eff8f0;--ink:#173c28;--muted:#65766b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(145deg,#eaf6ed,#fff 55%,#e3f2e7);color:var(--ink);min-height:100vh}
+header{padding:24px 18px 12px;text-align:center} .leaf{font-size:42px}h1{margin:5px 0;color:var(--g);font-size:29px}header p{margin:4px;color:var(--muted)}
+main{width:min(520px,92%);margin:10px auto 40px}.panel{background:#fff;border:1px solid #dcebe0;border-radius:22px;padding:22px;box-shadow:0 12px 34px #174a2612;margin:14px 0}
+h2{font-size:21px;margin:0 0 14px;color:var(--g)}label{display:block;font-size:14px;font-weight:650;margin:12px 0 6px}
+input,textarea,select{width:100%;padding:13px;border:1px solid #cbdccf;border-radius:12px;font:inherit;background:#fff}
+button{border:0;border-radius:13px;padding:13px 16px;background:var(--g);color:white;font-weight:700;font-size:15px;width:100%;margin-top:12px;cursor:pointer}
+button.secondary{background:#e8f4eb;color:var(--g);border:1px solid #c8e0ce}
+button:disabled{opacity:.55} .row{display:flex;gap:9px}.row>*{flex:1;min-width:0}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.hidden{display:none!important}.status{padding:10px 12px;background:#f2f8f3;border-radius:10px;margin-top:12px;font-size:14px;white-space:pre-wrap}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:10px}.topline button{width:auto;margin:0;padding:9px 12px}
+.item{padding:12px;border:1px solid #e1ece4;border-radius:12px;margin:8px 0}.tag{font-size:12px;color:var(--g);font-weight:700}
+footer{text-align:center;padding:10px 20px 28px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header><div class="leaf">🍃</div><h1>Joythi's Nutrition Club</h1><p>Healthy People • Happy Community</p></header>
+<main>
+<section id="loginView">
+ <div class="panel">
+  <h2>Welcome</h2>
+  <label for="lang">Language / ಭಾಷೆ</label>
+  <select id="lang"><option value="en">English</option><option value="kn">ಕನ್ನಡ</option></select>
+  <div class="item"><div class="tag">OWNER LOGIN</div><strong>Joythi</strong>
+   <label for="ownerPass">Password</label><input id="ownerPass" type="password" autocomplete="current-password" placeholder="Enter existing owner password">
+   <button id="ownerBtn">Owner Login</button>
+  </div>
+  <div class="item"><div class="tag">CUSTOMER LOGIN / NEW CUSTOMER</div>
+   <label for="custName">Name / ಹೆಸರು</label><input id="custName" placeholder="Your name" autocomplete="name">
+   <label for="phone">Mobile number / ಮೊಬೈಲ್ ಸಂಖ್ಯೆ</label><input id="phone" inputmode="tel" placeholder="+91 9876543210" autocomplete="tel">
+   <div id="recaptcha-container"></div>
+   <button id="sendOtpBtn">Send OTP</button>
+   <div id="otpArea" class="hidden"><label for="otp">Enter OTP</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit OTP"><button id="verifyBtn">Verify OTP</button></div>
+  </div>
+  <div id="loginStatus" class="status" role="status">Sign in to continue.</div>
+  <p class="small">Phone verification depends on Firebase SMS availability, the project's SMS region policy, authorised website domain and applicable free quota. This app does not bypass carrier or Firebase restrictions.</p>
+ </div>
+</section>
+<section id="appView" class="hidden">
+ <div class="panel">
+  <div class="topline"><div><div class="tag" id="roleTag">MEMBER</div><h2 id="hello">Welcome</h2></div><button class="secondary" id="logoutBtn">Logout</button></div>
+  <p class="small">Joythi Nutrition Club</p>
+ </div>
+ <div class="panel">
+  <h2>My Leads</h2>
+  <label for="leadName">Name</label><input id="leadName" placeholder="Contact name">
+  <label for="leadPhone">Mobile</label><input id="leadPhone" inputmode="tel" placeholder="Mobile number">
+  <button id="addLeadBtn">Add Lead</button>
+  <div id="leadStatus" class="status">Leads you add are saved to your account.</div>
+  <div id="leadList"></div>
+ </div>
+ <div class="panel">
+  <h2>Club Updates</h2><p class="small">Announcements and photo sharing will be enabled when their secure storage and access controls are configured. Photo uploads are currently off; do not upload private photos through this version.</p>
+ </div>
+</section>
+</main>
+<footer>Joythi Nutrition Club • Independent club app; not an official Herbalife app.</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, collection, addDoc, query, where, getDocs, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey:"AIzaSyBqGhf6RTRXZWgvihyT-V1vLYIsxuuQy0s",
+ authDomain:"joythi-nutrition-club.firebaseapp.com",
+ projectId:"joythi-nutrition-club",
+ storageBucket:"joythi-nutrition-club.firebasestorage.app",
+ messagingSenderId:"736082177514",
+ appId:"1:736082177514:web:83f516b00eab5a0c6f5693"
+};
+const OWNER_EMAIL="mrprajwal631@gmail.com";
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+await setPersistence(auth,browserLocalPersistence);
+
+const $=id=>document.getElementById(id);
+let confirmation=null,recaptcha=null,currentProfile=null;
+function status(msg){$("loginStatus").textContent=msg}
+function cleanPhone(v){let s=v.replace(/[^\d+]/g,"");if(/^0\d{10}$/.test(s))s="+91"+s.slice(1);else if(/^\d{10}$/.test(s))s="+91"+s;return s}
+function setupRecaptcha(){
+ if(recaptcha) return recaptcha;
+ recaptcha=new RecaptchaVerifier(auth,"recaptcha-container",{size:"normal",callback:()=>{}});
+ return recaptcha;
+}
+$("ownerBtn").onclick=async()=>{
+ const pass=$("ownerPass").value;
+ if(!pass){status("Enter Joythi's existing owner password.");return}
+ $("ownerBtn").disabled=true;
+ try{
+  const cred=await signInWithEmailAndPassword(auth,OWNER_EMAIL,pass);
+  const snap=await getDoc(doc(db,"users",cred.user.uid));
+  if(!snap.exists()||snap.data().role!=="owner"){await signOut(auth);throw new Error("This Firebase account is not marked as the owner in Firestore.");}
+  status("Owner login successful.");
+ }catch(e){status("Owner login failed: "+(e.code||e.message));}
+ finally{$("ownerBtn").disabled=false}
+};
+$("sendOtpBtn").onclick=async()=>{
+ const name=$("custName").value.trim(),phone=cleanPhone($("phone").value);
+ if(!name){status("Please enter your name.");return}
+ if(!/^\+\d{10,15}$/.test(phone)){status("Enter a valid mobile number, including country code. Example: +91 9876543210");return}
+ $("sendOtpBtn").disabled=true;
+ try{
+  const verifier=setupRecaptcha();
+  confirmation=await signInWithPhoneNumber(auth,phone,verifier);
+  $("otpArea").classList.remove("hidden");
+  status("OTP request sent to "+phone+". Check SMS.");
+ }catch(e){
+  try{if(recaptcha){await recaptcha.clear();recaptcha=null}}catch{}
+  const messages={
+   "auth/unauthorized-domain":"This Netlify domain is not authorised. Add joythi-nutritionclub.netlify.app in Firebase Authentication → Settings → Authorised domains.",
+   "auth/too-many-requests":"Firebase temporarily blocked requests. Wait before trying again.",
+   "auth/billing-not-enabled":"Firebase requires a billing-enabled plan for this SMS request. We will not upgrade; use a no-SMS login alternative.",
+   "auth/quota-exceeded":"Firebase SMS quota has been reached. Try later or use an alternative login.",
+   "auth/operation-not-allowed":"Enable Phone sign-in in Firebase Authentication → Sign-in method.",
+   "auth/captcha-check-failed":"reCAPTCHA failed. Refresh the page and try again."
+  };
+  status(messages[e.code]||("Could not send OTP: "+(e.code||e.message)));
+ }finally{$("sendOtpBtn").disabled=false}
+};
+$("verifyBtn").onclick=async()=>{
+ const code=$("otp").value.trim();
+ if(!confirmation||!/^\d{6}$/.test(code)){status("Enter the 6-digit OTP sent to your phone.");return}
+ try{
+  const cred=await confirmation.confirm(code),u=cred.user;
+  const userRef=doc(db,"users",u.uid),snap=await getDoc(userRef);
+  if(!snap.exists())await setDoc(userRef,{name:$("custName").value.trim(),phone:u.phoneNumber,role:"customer",createdAt:serverTimestamp()});
+  status("Phone verified.");
+ }catch(e){status("OTP verification failed: "+(e.code||e.message))}
+};
+onAuthStateChanged(auth,async u=>{
+ if(!u){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return}
+ try{
+  const s=await getDoc(doc(db,"users",u.uid));
+  if(!s.exists()){await signOut(auth);status("User profile not found. Please register again.");return}
+  currentProfile=s.data();
+  $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
+  $("roleTag").textContent=(currentProfile.role||"customer").toUpperCase();
+  $("hello").textContent="Welcome, "+(currentProfile.name||"Member");
+  await loadLeads();
+ }catch(e){status("Could not load profile: "+e.message)}
+});
+$("logoutBtn").onclick=()=>signOut(auth);
+$("addLeadBtn").onclick=async()=>{
+ const name=$("leadName").value.trim(),phone=$("leadPhone").value.trim(),u=auth.currentUser;
+ if(!name||!phone){$("leadStatus").textContent="Enter both name and mobile number.";return}
+ try{
+  await addDoc(collection(db,"leads"),{name,phone,addedBy:u.uid,addedByName:currentProfile.name||"",createdAt:serverTimestamp()});
+  $("leadName").value="";$("leadPhone").value="";$("leadStatus").textContent="Lead saved.";await loadLeads();
+ }catch(e){$("leadStatus").textContent="Could not save lead: "+(e.code||e.message)}
+};
+async function loadLeads(){
+ const u=auth.currentUser;if(!u)return;
+ try{
+  let q;
+  if(currentProfile.role==="owner") q=query(collection(db,"leads"),orderBy("createdAt","desc"));
+  else q=query(collection(db,"leads"),where("addedBy","==",u.uid));
+  const snap=await getDocs(q);$("leadList").innerHTML="";
+  snap.forEach(d=>{const v=d.data(),el=document.createElement("div");el.className="item";const dt=v.createdAt?.toDate?.().toLocaleString()||"Just now";el.textContent=v.name+" • "+v.phone+" • "+dt;$("leadList").appendChild(el)});
+  if(snap.empty)$("leadList").textContent="No leads yet.";
+ }catch(e){$("leadList").textContent="Unable to load leads: "+(e.code||e.message)}
+}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(console.error))}
+</script>
+</body></html>
